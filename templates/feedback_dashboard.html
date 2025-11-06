@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Feedback Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #f5f7fa, #c3cfe2);
+      margin: 0;
+      padding: 0;
+      color: #333;
+    }
+
+    header {
+      text-align: center;
+      padding: 30px 0 10px;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      margin-bottom: 5px;
+    }
+
+    header p {
+      color: #666;
+      font-size: 1rem;
+    }
+
+    .dashboard-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 30px;
+    }
+
+    .stats-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 15px;
+      max-width: 900px;
+    }
+
+    .stat-card {
+      background: white;
+      border-radius: 15px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+      width: 130px;
+      text-align: center;
+      padding: 15px;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .stat-card:hover {
+      transform: scale(1.05);
+      box-shadow: 0 6px 15px rgba(0, 0, 0, 0.15);
+    }
+
+    .emoji {
+      font-size: 2rem;
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    .count {
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+
+    .chart-container {
+      width: 80%;
+      max-width: 600px;
+      background: white;
+      padding: 20px;
+      border-radius: 20px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    }
+
+    .feedback-feed {
+      width: 80%;
+      max-width: 700px;
+      background: white;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    }
+
+    .feedback-item {
+      padding: 12px;
+      border-bottom: 1px solid #eee;
+      animation: fadeIn 0.5s ease;
+    }
+
+    .feedback-item:last-child {
+      border-bottom: none;
+    }
+
+    .timestamp {
+      color: #888;
+      font-size: 0.85em;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .footer {
+      text-align: center;
+      padding: 20px;
+      color: #666;
+      font-size: 0.9em;
+    }
+
+    .btn-home {
+      display: inline-block;
+      margin-top: 15px;
+      padding: 10px 20px;
+      background: #007BFF;
+      color: white;
+      text-decoration: none;
+      border-radius: 8px;
+      transition: background 0.3s;
+    }
+
+    .btn-home:hover {
+      background: #0056b3;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>✨ User Feedback Dashboard ✨</h1>
+    <p>Real-time insights from emoji-based feedback</p>
+    <a href="/" class="btn-home">← Back to Feedback Form</a>
+    <a href="/" class="btn-home">← Back to Dashboard</a>
+
+  </header>
+  
+  <div class="dashboard-container">
+    <div class="stats-grid" id="stats"></div>
+
+    <div class="chart-container">
+      <canvas id="emojiChart"></canvas>
+    </div>
+
+    <div class="feedback-feed" id="feedback"></div>
+  </div>
+
+  <div class="footer">Last updated: <span id="updated-time"></span></div>
+
+  <script>
+    let chart;
+
+    async function loadDashboard() {
+      const res = await fetch('/get_feedback');
+      const data = await res.json();
+
+      // --- Update Stat Cards ---
+      const statsDiv = document.getElementById('stats');
+      statsDiv.innerHTML = Object.entries(data.emoji_counts)
+        .map(([emoji, count]) =>
+          `<div class="stat-card">
+            <span class="emoji">${emoji}</span>
+            <span class="count">${count}</span>
+            <div>${data.emoji_percent[emoji] || 0}%</div>
+          </div>`
+        )
+        .join('');
+
+      // --- Update Chart ---
+      const ctx = document.getElementById('emojiChart').getContext('2d');
+      const labels = Object.keys(data.emoji_counts);
+      const values = Object.values(data.emoji_counts);
+
+      if (chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels,
+          datasets: [{
+            data: values,
+            backgroundColor: ['#4caf50', '#2196f3', '#ff9800', '#f44336', '#9c27b0'],
+          }],
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: 'bottom' },
+            title: { display: true, text: 'Emoji Feedback Distribution' },
+          },
+        },
+      });
+
+      // --- Update Feedback List ---
+      const feedbackDiv = document.getElementById('feedback');
+      feedbackDiv.innerHTML = data.feedback
+        .reverse()
+        .map(f =>
+          `<div class="feedback-item">
+            <strong>${f.emoji}</strong> - ${f.comment || '<em>No comment</em>'}
+            <div class="timestamp">${f.timestamp}</div>
+          </div>`
+        )
+        .join('');
+
+      // --- Update Time ---
+      document.getElementById('updated-time').textContent = new Date().toLocaleTimeString();
+    }
+
+    loadDashboard();
+    setInterval(loadDashboard, 10000);
+  </script>
+</body>
+</html>
